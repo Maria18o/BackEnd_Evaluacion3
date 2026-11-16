@@ -88,7 +88,7 @@ DEBUG = env_bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = env_list(
     "ALLOWED_HOSTS",
-    "back-end-evaluacion-2-ydrr.vercel.app,localhost,127.0.0.1",
+    "https://back-end-evaluacion3.vercel.app/,localhost,127.0.0.1",
 )
 
 
