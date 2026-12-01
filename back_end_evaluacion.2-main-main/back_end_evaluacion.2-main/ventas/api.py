@@ -3,15 +3,20 @@ from collections import defaultdict
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import routers, viewsets
-from rest_framework.exceptions import ValidationError
+from rest_framework.decorators import action
+from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
-from .models import Producto, Cliente, Venta, DetalleVenta
+from . import ia
+from .models import Producto, Cliente, Venta, DetalleVenta, InformeIA
 from .serializers import (
     ProductoSerializers,
     ClienteSerializers,
     VentaSerializers,
     DetalleVentaSerializers,
+    InformeIASerializers,
 )
 from .stock import actualizar_stock_venta, devolver_stock_venta
 
@@ -84,9 +89,38 @@ class DetalleVentaViewSet(viewsets.ModelViewSet):
         aplicar_cambio_con_stock(instance.venta, instance.delete)
 
 
+class IAGenerarThrottle(UserRateThrottle):
+    """Límite de uso: cada usuario puede pedir hasta 5 informes de IA por minuto."""
+    scope = "ia_generar"
+    rate = "5/min"
+
+
+class InformeIAViewSet(viewsets.ReadOnlyModelViewSet):
+    """GET lista/detalle de informes guardados. POST /generar/ crea uno nuevo con IA."""
+    queryset = InformeIA.objects.all()
+    serializer_class = InformeIASerializers
+    permission_classes = [IsAuthenticated]
+
+    def throttled(self, request, wait):
+        raise Throttled(
+            wait=wait,
+            detail=f"Hiciste demasiadas solicitudes a la IA. Espera {int(wait or 1)} segundos.",
+        )
+
+    @action(detail=False, methods=["post"], url_path="generar",
+            throttle_classes=[IAGenerarThrottle])
+    def generar(self, request):
+        try:
+            informe = ia.generar_informe(request.user)
+        except ia.ErrorIA as error:
+            return Response({"detail": error.mensaje}, status=error.status)
+        return Response(InformeIASerializers(informe).data, status=201)
+
+
 # Router para registrar todas las rutas automáticamente
 router = routers.DefaultRouter()
 router.register(r'productos', ProductoViewSet)
 router.register(r'clientes', ClienteViewSet)
 router.register(r'ventas', VentaViewSet)
 router.register(r'detalles-venta', DetalleVentaViewSet)
+router.register(r'informes-ia', InformeIAViewSet, basename='informe-ia')

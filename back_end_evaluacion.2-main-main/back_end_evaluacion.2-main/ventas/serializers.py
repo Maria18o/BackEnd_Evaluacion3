@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Producto, Cliente, Venta, DetalleVenta
+from .models import Producto, Cliente, Venta, DetalleVenta, InformeIA
 
 
 class ProductoSerializers(serializers.ModelSerializer):
@@ -38,3 +38,13 @@ class DetalleVentaSerializers(serializers.ModelSerializer):
     class Meta:
         model = DetalleVenta
         fields = ("id", "venta", "producto", "cantidad", "precio_unitario", "subtotal")
+
+
+class InformeIASerializers(serializers.ModelSerializer):
+    class Meta:
+        model = InformeIA
+        fields = (
+            "id", "creado", "creado_por", "modelo", "periodo_dias",
+            "datos_base", "resumen", "recomendaciones",
+        )
+        read_only_fields = fields

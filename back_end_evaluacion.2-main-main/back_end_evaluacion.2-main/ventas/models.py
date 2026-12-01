@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from decimal import Decimal
 
@@ -68,3 +69,24 @@ class DetalleVenta(models.Model):
 
     def __str__(self): 
         return f"{self.producto.nombre} x{self.cantidad}"
+
+
+class InformeIA(models.Model):
+    """Informe generado por la IA a partir de las ventas y el stock reales."""
+    creado = models.DateTimeField(auto_now_add=True)
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    modelo = models.CharField(max_length=80)
+    periodo_dias = models.PositiveIntegerField(default=30)
+    datos_base = models.JSONField(default=dict)
+    resumen = models.TextField()
+    recomendaciones = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ["-creado"]
+        verbose_name = "Informe de IA"
+        verbose_name_plural = "Informes de IA"
+
+    def __str__(self):
+        return f"Informe IA #{self.pk} ({self.creado:%d-%m-%Y %H:%M})"
